@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>LiveScanBot — Quét túi & rương TikTok</title>
+<style>
+  :root {
+    --bg: #0b0b0f;
+    --card: #16161d;
+    --accent: #ff2d55;
+    --gold: #ffd700;
+    --green: #00e676;
+    --orange: #ff9100;
+    --text: #f2f2f7;
+    --muted: #7a7a8a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px;
+    min-height: 100vh;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .logo { font-size: 1.25rem; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 1.4s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+  .badge {
+    background: linear-gradient(90deg, #ff2d55, #ff8a00);
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .key-panel {
+    background: var(--card);
+    border: 1px dashed #333;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .key-panel input {
+    width: 100%;
+    padding: 11px;
+    background: #0e0e12;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #fff;
+    margin: 8px 0;
+    font-size: 0.95rem;
+  }
+  .key-panel button {
+    width: 100%;
+    padding: 11px;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .msg { font-size: 0.82rem; margin-top: 6px; }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .tab {
+    padding: 7px 13px;
+    background: var(--card);
+    border: 1px solid #2a2a35;
+    border-radius: 20px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .list { display: flex; flex-direction: column; gap: 9px; }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid #252530;
+    position: relative;
+    transition: opacity 0.25s;
+  }
+  .card.locked { opacity: 0.5; }
+  .card.new { animation: flash 0.6s; }
+  @keyframes flash {
+    0% { background: #2a1a22; }
+    100% { background: var(--card); }
+  }
+  .left { flex: 1; min-width: 0; }
+  .time {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--green);
+  }
+  .time.wait { color: var(--orange); }
+  .user { font-size: 0.92rem; margin: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { font-size: 0.78rem; color: var(--muted); }
+  .coins { color: var(--gold); font-weight: 700; }
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:disabled { background: #3a3a45; color: #888; cursor: not-allowed; }
+  .tag {
+    position: absolute;
+    top: 7px; right: 7px;
+    background: #2a2a35;
+    color: #999;
+    font-size: 0.68rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .scan-info {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin: 18px 0 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">LiveScanBot</div>
+  <div class="status-bar">
+    <div class="dot"></div>
+    <span id="scanText">Đang quét...</span>
+    <span id="adminBadge" class="badge" style="display:none">ADMIN ∞</span>
+  </div>
+</div>
+
+<div class="key-panel" id="keyPanel">
+  <div style="font-size:0.88rem">Nhập key (Plus / Pro / Admin)</div>
+  <input type="text" id="keyInput" placeholder="ADMIN-UNLIMITED-2026" autocomplete="off">
+  <button onclick="activate()">Kích hoạt</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="tabs">
+  <div class="tab on" data-t="all">Tất cả</div>
+  <div class="tab" data-t="chest">▣ Rương</div>
+  <div class="tab" data-t="bag">♧ Túi</div>
+</div>
+
+<div class="list" id="list"></div>
+<div class="scan-info" id="info">Bot đang quét liên tục • Live hết sẽ tự thay bằng live mới</div>
+
+<script>
+const ADMIN = "ADMIN-UNLIMITED-2026";
+const PLUS  = ["PLUS-001", "PLUS-002"];
+const PRO   = ["PRO-001", "PRO-002"];
+
+let tier = localStorage.getItem("lsb_tier") || "free";
+let type = "all";
+let lives = [];
+let nextId = 100;
+
+const names = ["wels","gao5","djvl","rupa","mina","koko","lily","zeus","nova","apex","luna","rex","sky","bolt","neo","kira","vox","zen","fox","rio"];
+const countries = ["VN","TW","BR","GB","US","PH","TH","ID","MY","JP"];
+const levels = ["D1","D2","C1","B1","A3","S","SS"];
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function makeLive() {
+  const isBag = Math.random() > 0.55;
+  const coins = isBag ? rand(15, 45) : rand(20, 180);
+  const ratio = Math.random() > 0.7 ? rand(2, 6) : 1;
+  const locked = Math.random() > 0.45; // ~55% free
+  return {
+    id: nextId++,
+    user: "@" + pick(names) + "***" + rand(0,9),
+    type: Math.random() > 0.4 ? "chest" : "bag",
+    time: rand(4, 35),
+    coins,
+    ratio,
+    views: rand(3, 320),
+    country: pick(countries),
+    level: pick(levels),
+    locked,
+    isNew: true
+  };
+}
+
+function seed() {
+  lives = [];
+  for (let i = 0; i < 9; i++) lives.push(makeLive());
+}
+
+function canSee(item) {
+  if (tier === "admin" || tier === "pro") return true;
+  if (tier === "plus") return !item.locked || item.ratio <= 2;
+  return !item.locked;
+}
+
+function render() {
+  const box = document.getElementById("list");
+  box.innerHTML = "";
+
+  let data = lives.filter(l => {
+    if (type === "chest" && l.type !== "chest") return false;
+    if (type === "bag" && l.type !== "bag") return false;
+    return true;
+  });
+
+  data.sort((a, b) => a.time - b.time);
+
+  data.forEach(item => {
+    const ok = canSee(item);
+    const card = document.createElement("div");
+    card.className = "card" + (ok ? "" : " locked") + (item.isNew ? " new" : "");
+    item.isNew = false;
+
+    const tClass = item.time <= 9 ? "" : "wait";
+    const tText  = item.time <= 9
+      ? `00:${String(item.time).padStart(2,"0")} NỔ NGAY`
+      : `00:${String(item.time).padStart(2,"0")} ĐỢI`;
+
+    card.innerHTML = `
+      ${!ok ? `<div class="tag">PLUS/PRO</div>` : ""}
+      <div class="left">
+        <div class="time ${tClass}">${tText}</div>
+        <div class="user">${ok ? item.user : "🔒 @••••••"}</div>
+        <div class="meta">
+          ${item.country} ${item.level} · 
+          <span class="coins">🪙 ${item.coins}</span> 
+          · R${item.ratio} · 👥 ${item.views}
+        </div>
+      </div>
+      <button class="btn" ${ok ? "" : "disabled"} onclick="go('${item.user}')">
+        ${ok ? "Mở LIVE" : "Khóa"}
+      </button>
+    `;
+    box.appendChild(card);
+  });
+}
+
+function tick() {
+  // giảm thời gian
+  lives.forEach(l => l.time--);
+
+  // xóa live hết giờ
+  const before = lives.length;
+  lives = lives.filter(l => l.time > 0);
+
+  // thêm live mới nếu thiếu
+  while (lives.length < 8 + rand(0, 3)) {
+    lives.push(makeLive());
+  }
+
+  // thỉnh thoảng thêm live mới dù đủ số lượng (giả lập quét được)
+  if (Math.random() > 0.72) {
+    lives.push(makeLive());
+  }
+
+  document.getElementById("scanText").textContent =
+    `Quét xong • ${lives.length} live • ${new Date().toLocaleTimeString("vi-VN")}`;
+
+  render();
+}
+
+function activate() {
+  const key = document.getElementById("keyInput").value.trim().toUpperCase();
+  const msg = document.getElementById("msg");
+
+  if (key === ADMIN) {
+    tier = "admin";
+    msg.textContent = "✅ Admin key — vô hạn, mở hết";
+    msg.style.color = "#00e676";
+  } else if (PRO.includes(key)) {
+    tier = "pro";
+    msg.textContent = "✅ Pro key kích hoạt";
+    msg.style.color = "#00e676";
+  } else if (PLUS.includes(key)) {
+    tier = "plus";
+    msg.textContent = "✅ Plus key kích hoạt";
+    msg.style.color = "#00e676";
+  } else {
+    msg.textContent = "❌ Key sai";
+    msg.style.color = "#ff5252";
+    return;
+  }
+  localStorage.setItem("lsb_tier", tier);
+  updateUI();
+  render();
+}
+
+function updateUI() {
+  const badge = document.getElementById("adminBadge");
+  const panel = document.getElementById("keyPanel");
+  if (tier === "admin") {
+    badge.style.display = "inline-block";
+    panel.style.display = "none";
+  } else {
+    badge.style.display = "none";
+    panel.style.display = "block";
+  }
+}
+
+function go(user) {
+  const clean = user.replace("@", "").replace(/\*/g, "");
+  window.open("https://www.tiktok.com/@" + clean, "_blank");
+}
+
+// tabs
+document.querySelectorAll(".tab").forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("on"));
+    t.classList.add("on");
+    type = t.dataset.t;
+    render();
+  };
+});
+
+// start
+seed();
+updateUI();
+render();
+setInterval(tick, 1000);          // đếm ngược mỗi giây
+setInterval(() => {
+  document.getElementById("scanText").textContent = "Đang quét live mới...";
+}, 8000);
+</script>
+</body>
+</html>
